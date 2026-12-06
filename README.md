@@ -68,7 +68,7 @@ Inside the TUI: `1`–`4` switch tabs, `j`/`k` move, `K`/`J` reorder, `a` add, `
 ## 📚 Documentation
 
 For how it works, what it writes and where its limits are, see [Architecture](docs/architecture.md). Every flag and TUI key is listed in [CLI and Keys](docs/cli-and-keys.md).
-The `docs/` folder also holds the design notes, versioning rules and roadmap.
+The `docs/` folder also holds the design notes, versioning rules and roadmap. To report a bug or contribute, see [Contributing](docs/CONTRIBUTING.md).
 
 ## 🛠️ Development
 
