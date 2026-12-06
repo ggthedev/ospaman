@@ -11,7 +11,7 @@ COMMIT      ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_DATE  ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS     := -s -w -X '$(VERSION_MOD).Version=$(VERSION)' -X '$(VERSION_MOD).Commit=$(COMMIT)' -X '$(VERSION_MOD).BuildDate=$(BUILD_DATE)'
 
-.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln notices docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
+.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln notices pkg-dry pkg docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
 
 help: ## Show available make targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -56,6 +56,12 @@ fmt: ## Format all Go files with gofmt
 
 fmt-check: ## Fail if any Go file is not gofmt-formatted (does not modify files)
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt needed for:"; echo "$$out"; exit 1; fi
+
+pkg-dry: build-all ## Rehearse the macOS installer package unsigned (needs macOS; cannot be notarized)
+	@VERSION=$(VERSION) DIST=$(DIST_DIR) ./scripts/build-pkg.sh build --unsigned
+
+pkg: build-all ## Build, notarize and verify the signed macOS installer (see scripts/build-pkg.sh for the environment)
+	@VERSION=$(VERSION) DIST=$(DIST_DIR) ./scripts/build-pkg.sh all
 
 notices: ## Regenerate THIRD_PARTY_NOTICES.md from the modules compiled into the binary
 	@./scripts/gen-notices.sh

@@ -153,25 +153,9 @@ jobs:
 
       - name: Build the signed .pkg installer
         if: env.HAVE_SIGNING == 'true' && env.INSTALLER_IDENTITY != ''
-        run: |
-          set -euo pipefail
-          root="$RUNNER_TEMP/pkgroot"
-          rm -rf "$root"
-          mkdir -p "$root/usr/local/bin" "$root/usr/local/share/doc/ospaman"
-          # One universal binary serves both chip families; signing it again is required because lipo drops the signature.
-          lipo -create -output "$root/usr/local/bin/ospaman" \
-            "dist/ospaman-v${NEXT_VERSION}-darwin-amd64" "dist/ospaman-v${NEXT_VERSION}-darwin-arm64"
-          chmod 755 "$root/usr/local/bin/ospaman"
-          codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" \
-            --identifier "$CODESIGN_IDENTIFIER" --sign "$IDENTITY" "$root/usr/local/bin/ospaman"
-          codesign --verify --strict --verbose=2 "$root/usr/local/bin/ospaman"
-          # The license notices travel with the binary.
-          cp dist/LICENSE dist/NOTICE dist/THIRD_PARTY_NOTICES.md "$root/usr/local/share/doc/ospaman/"
-          pkgbuild --root "$root" --identifier "$CODESIGN_IDENTIFIER" --version "$NEXT_VERSION" \
-            --install-location / --ownership recommended \
-            --sign "$INSTALLER_IDENTITY" --keychain "$KEYCHAIN" \
-            "dist/ospaman-v${NEXT_VERSION}-macos-universal.pkg"
-          pkgutil --check-signature "dist/ospaman-v${NEXT_VERSION}-macos-universal.pkg"
+        env:
+          VERSION: ${{ needs.build.outputs.next_version }}
+        run: bash scripts/build-pkg.sh build
 
       - name: Notarize the binaries and the installer
         if: env.HAVE_SIGNING == 'true'
@@ -186,29 +170,20 @@ jobs:
           for f in dist/ospaman-v*-darwin-*; do
             zip="$RUNNER_TEMP/$(basename "$f").zip"
             ditto -c -k --keepParent "$f" "$zip"
-            ./scripts/notarize.sh "$zip"
+            bash scripts/notarize.sh "$zip"
           done
-          pkg="dist/ospaman-v${NEXT_VERSION}-macos-universal.pkg"
-          if [ -f "$pkg" ]; then
-            ./scripts/notarize.sh "$pkg"
-            # A ticket can be stapled to a .pkg (not to a bare binary), so the install also works offline.
-            xcrun stapler staple "$pkg"
-            xcrun stapler validate "$pkg"
+          if [ -n "$INSTALLER_IDENTITY" ]; then
+            VERSION="$NEXT_VERSION" bash scripts/build-pkg.sh notarize
           fi
 
       - name: Verify and test-install the .pkg
         if: env.HAVE_SIGNING == 'true' && env.INSTALLER_IDENTITY != ''
+        env:
+          VERSION: ${{ needs.build.outputs.next_version }}
         run: |
           set -euo pipefail
-          pkg="dist/ospaman-v${NEXT_VERSION}-macos-universal.pkg"
-          pkgutil --check-signature "$pkg"
-          # What Gatekeeper decides for a downloaded installer: must be accepted as notarized.
-          spctl --assess --type install -vv "$pkg"
-          sudo installer -pkg "$pkg" -target /
-          test -x /usr/local/bin/ospaman
-          lipo -archs /usr/local/bin/ospaman
-          /usr/local/bin/ospaman --version | tee /dev/stderr | grep -F "v${NEXT_VERSION}"
-          test -f /usr/local/share/doc/ospaman/LICENSE
+          bash scripts/build-pkg.sh verify
+          bash scripts/build-pkg.sh install-test
 
       - name: Check the signed binaries
         if: env.HAVE_SIGNING == 'true'

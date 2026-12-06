@@ -36,6 +36,7 @@ Release builds sign and notarize the two macOS binaries and build a universal `.
 - **With the secrets**, a signing or notarization failure fails the job and nothing is published. The `.pkg` is notarized, stapled and test-installed on the runner before the release is created. `SHA256SUMS` is regenerated afterwards, because signing changes the bytes, and it covers the `.pkg` too.
 - A binary installed with `scripts/install.sh`, `gh release download` or Homebrew carries no quarantine flag, so it runs either way. A file downloaded through a browser is checked by Gatekeeper, which is what the signed and notarized `.pkg` is for.
 - The GitLab pipeline does not sign.
+- To try the installer on a Mac, `make pkg-dry` builds an unsigned rehearsal package. `make pkg` builds, notarizes and verifies the signed one when `IDENTITY`, `INSTALLER_IDENTITY` and notarization credentials are set; `scripts/build-pkg.sh` documents them. The release workflow runs the same script.
 
 ## Build-Time Metadata
 `Makefile` injects `Version`, `Commit`, and `BuildDate` into `internal/version` via `-ldflags` on `make build`, `make build-all`, and `make install`.
