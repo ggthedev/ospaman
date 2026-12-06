@@ -108,12 +108,12 @@ smoke-docker: build-all ## Run Linux smoke & curl-install tests inside Docker co
 
 check: fmt-check lint test test-scripts docs smoke ## Run full CI verification gate (fmt-check, lint, test, test-scripts, docs, smoke)
 
-pr-draft: ## Generate PR/MR body from commits since main
-	@./scripts/gen-pr.sh
+pr-draft: ## PR/MR body from the branch's commits (into develop; on develop, into main). Override: BASE=<branch>
+	@./scripts/gen-pr.sh $(BASE)
 
 release-dry: ## Preview next SemVer bump and release notes from commits
 	@./scripts/semver.sh --dry-run
-	@./scripts/gen-pr.sh
+	@./scripts/gen-pr.sh main
 
 hooks: ## Install local git commit-msg hook for Conventional Commits
 	@./scripts/install-hooks.sh
