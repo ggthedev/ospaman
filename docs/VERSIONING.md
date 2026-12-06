@@ -23,5 +23,13 @@ Users keep a generated `~/.config/ospaman/path.sh` and rc files containing the m
 - **Internal (a `fix`/`perf` change):** the helper function bodies, variable names and quoting inside the generated script. Older scripts keep working and are replaced the next time the user applies.
 - **Compatibility check:** the tests read a script in the older formats and carry its removals forward; keep that test passing when the format changes.
 
+## macOS code signing and notarization
+Release builds sign and notarize the two macOS binaries with a Developer ID Application certificate when these repository secrets exist: `MACOS_CERT_P12` and `MACOS_CERT_PASSWORD` (the certificate, base64), and `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` (the App Store Connect API key used for notarization).
+
+- **Without the secrets** the release still goes out, with the macOS binaries unsigned and a visible workflow warning.
+- **With the secrets**, a signing or notarization failure fails the job and nothing is published. `SHA256SUMS` is regenerated after signing, because signing changes the bytes.
+- A binary installed with `scripts/install.sh`, `gh release download` or Homebrew carries no quarantine flag, so it runs either way. A binary downloaded through a browser is checked by Gatekeeper and needs to be signed and notarized.
+- The GitLab pipeline does not sign.
+
 ## Build-Time Metadata
 `Makefile` injects `Version`, `Commit`, and `BuildDate` into `internal/version` via `-ldflags` on `make build`, `make build-all`, and `make install`.
