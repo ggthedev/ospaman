@@ -32,13 +32,18 @@ while IFS= read -r line; do
   fi
 done <<< "$SUBJECTS"
 
-SEMVER_SUMMARY="$(./scripts/semver.sh --dry-run 2>/dev/null || true)"
-
-cat <<EOF
+if [ -n "${RELEASE_NOTES:-}" ]; then
+  # A release page already has its own title; say what the changes are measured against, instead of
+  # the PR forecast ("Current: vX | Next: vY") that reads as a contradiction there.
+  printf '## Changes since %s\n\n' "${LAST_TAG:-the first commit}"
+else
+  SEMVER_SUMMARY="$(./scripts/semver.sh --dry-run 2>/dev/null || true)"
+  cat <<EOF
 ## Summary
 ${SEMVER_SUMMARY}
 
 EOF
+fi
 
 if [ -n "$BREAKING" ]; then
   printf "### Breaking Changes\n%b\n" "$BREAKING"
