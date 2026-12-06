@@ -32,10 +32,23 @@ case "${1:-}" in
   *) usage >&2; exit 2 ;;
 esac
 
+DIST="${DIST:-dist}"
 VERSION="${VERSION:-}"
 VERSION="${VERSION#v}"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "VERSION must look like 1.2.3 (got '${VERSION:-}')"
-DIST="${DIST:-dist}"
+if [ -z "$VERSION" ]; then
+  # Not given: use the build in $DIST when there is exactly one, otherwise say which to pick.
+  found="$(ls "$DIST"/ospaman-v*-darwin-arm64 2>/dev/null | sed -E 's#.*/ospaman-v(.*)-darwin-arm64$#\1#' || true)"
+  count="$(printf '%s\n' "$found" | grep -c . || true)"
+  if [ "$count" = 1 ]; then
+    VERSION="$found"
+    echo "build-pkg: VERSION not set; using $VERSION, the only build in $DIST" >&2
+  elif [ "$count" = 0 ]; then
+    die "VERSION is not set and $DIST has no builds. Run: VERSION=1.2.3 make build-all"
+  else
+    die "VERSION is not set and $DIST has several builds ($(printf '%s' "$found" | tr '\n' ' ')). Run: VERSION=<one of them> $0 $1"
+  fi
+fi
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "VERSION must look like 1.2.3 (got '$VERSION')"
 IDENTIFIER="${CODESIGN_IDENTIFIER:-io.github.ggthedev.ospaman}"
 PKG="$DIST/ospaman-v${VERSION}-macos-universal.pkg"
 
