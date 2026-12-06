@@ -31,8 +31,8 @@ Shadowed Commands (1):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ggthedev/ospaman/main/scripts/install.sh | bash
-# pin a version or a directory:
-VERSION=0.1.0 INSTALL_DIR="$HOME/.local/bin" bash scripts/install.sh
+# or pin a version and a directory (the latest release is used when VERSION is not set):
+VERSION=0.1.2 INSTALL_DIR="$HOME/.local/bin" bash scripts/install.sh
 ```
 
 Or build from source with Go (the version in `go.mod`): `make build`, then `make install`.
