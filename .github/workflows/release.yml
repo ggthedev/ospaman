@@ -224,3 +224,6 @@ jobs:
           files: |
             dist/ospaman-*
             dist/SHA256SUMS
+            dist/LICENSE
+            dist/NOTICE
+            dist/THIRD_PARTY_NOTICES.md

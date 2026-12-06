@@ -11,7 +11,7 @@ COMMIT      ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_DATE  ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS     := -s -w -X '$(VERSION_MOD).Version=$(VERSION)' -X '$(VERSION_MOD).Commit=$(COMMIT)' -X '$(VERSION_MOD).BuildDate=$(BUILD_DATE)'
 
-.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
+.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln notices docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
 
 help: ## Show available make targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -32,6 +32,7 @@ build-all: ## Cross-compile macOS & Linux (amd64/arm64) binaries + SHA256SUMS in
 		echo "Building $$out..."; \
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o "$$out" $(PKG) || exit 1; \
 	done
+	@cp -f LICENSE NOTICE THIRD_PARTY_NOTICES.md $(DIST_DIR)/
 	@cd $(DIST_DIR) && (shasum -a 256 $(BINARY)-* 2>/dev/null || sha256sum $(BINARY)-*) > SHA256SUMS
 
 run: build ## Build and launch the interactive TUI
@@ -55,6 +56,9 @@ fmt: ## Format all Go files with gofmt
 
 fmt-check: ## Fail if any Go file is not gofmt-formatted (does not modify files)
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt needed for:"; echo "$$out"; exit 1; fi
+
+notices: ## Regenerate THIRD_PARTY_NOTICES.md from the modules compiled into the binary
+	@./scripts/gen-notices.sh
 
 vuln: ## Scan for known vulnerabilities with govulncheck
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...

@@ -85,4 +85,4 @@ make hooks       # install the Conventional Commits commit-msg hook
 
 ## 📄 License
 
-Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Gaurav Gupta.
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Gaurav Gupta. See [NOTICE](NOTICE) for attribution and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the licenses of the libraries compiled into the binaries.
