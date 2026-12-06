@@ -63,9 +63,7 @@ func RunShellTrace(ctx context.Context, env platform.Environment, shell string) 
 		ps4 = "+PE|%x|%I|"
 	}
 
-	cmd := exec.CommandContext(tctx, bin, "-l", "-i", "-x", "-c", `printf '\n__PE_PATH__=%s\n' "$PATH"`)
-	cmd.ExtraFiles = []*os.File{traceFile} // fd 3
-	cmd.Env = []string{
+	childEnv := []string{
 		"HOME=" + env.HomeDir,
 		"USER=" + os.Getenv("USER"),
 		"SHELL=" + bin,
@@ -76,6 +74,13 @@ func RunShellTrace(ctx context.Context, env platform.Environment, shell string) 
 		"PS4=" + ps4,
 		xtraceEnv,
 	}
+	// What the shell starts with before any startup file runs: its built-in default PATH or what it
+	// inherits. It is nobody's doing, so it is not attributed to the first file that rewrites PATH.
+	baseline := startupPath(tctx, bin, shell, childEnv)
+
+	cmd := exec.CommandContext(tctx, bin, "-l", "-i", "-x", "-c", `printf '\n__PE_PATH__=%s\n' "$PATH"`)
+	cmd.ExtraFiles = []*os.File{traceFile} // fd 3
+	cmd.Env = childEnv
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 500 * time.Millisecond
@@ -100,10 +105,26 @@ func RunShellTrace(ctx context.Context, env platform.Environment, shell string) 
 	all := string(fdTrace) + "\n" + stderr.String()
 	return TraceResult{
 		ShellPath: shellPath,
-		Origins:   parseXtrace(all, env),
+		Origins:   parseXtraceFrom(all, env, baseline),
 		Status:    TraceOK,
 		Traced:    strings.Contains(all, "+PE|"),
 	}
+}
+
+// startupPath returns the PATH a shell has with no startup files at all. zsh still reads
+// /etc/zshenv; the directories it sets are attributed statically.
+func startupPath(ctx context.Context, bin, shell string, environ []string) []string {
+	args := []string{"--noprofile", "--norc", "-c", `printf %s "$PATH"`}
+	if filepath.Base(shell) == "zsh" {
+		args = []string{"-f", "-c", `printf %s "$PATH"`}
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = environ
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	return splitNonEmptyPath(string(out))
 }
 
 func parseMarkedPath(out string) []string {
@@ -131,8 +152,17 @@ func splitNonEmptyPath(raw string) []string {
 // the whole expanded value, so only directories that were not already present
 // after the previous assignment are attributed to it.
 func parseXtrace(traceData string, env platform.Environment) []Origin {
+	return parseXtraceFrom(traceData, env, nil)
+}
+
+// parseXtraceFrom is parseXtrace for a shell that started with the given PATH directories: those
+// are already known, so no traced line is credited with introducing them.
+func parseXtraceFrom(traceData string, env platform.Environment, baseline []string) []Origin {
 	var origins []Origin
-	known := make(map[string]bool)
+	known := make(map[string]bool, len(baseline))
+	for _, d := range baseline {
+		known[d] = true
+	}
 	scanner := bufio.NewScanner(strings.NewReader(traceData))
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for scanner.Scan() {
