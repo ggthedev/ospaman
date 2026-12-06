@@ -210,6 +210,9 @@ func TestManagedScriptNeverEmptiesPathWhenRemovingRoot(t *testing.T) {
 // realistic number of directories. The first version called a PATH-walking helper once per
 // directory (~100 ms per source); this guards against that shape coming back.
 func TestManagedScriptIsFastWithARealisticPath(t *testing.T) {
+	if testing.Short() {
+		t.Skip("timing guard: skipped with -short (for example under CPU emulation)")
+	}
 	var dirs, removed, pathParts []string
 	for i := range 40 {
 		d := fmt.Sprintf("/opt/tool%02d/bin", i)

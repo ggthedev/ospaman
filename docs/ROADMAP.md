@@ -6,11 +6,14 @@
 - Unified diff preview, atomic symlink-aware writes, timestamped backups, rollback on failure, `--restore`
 - Live parent-shell handoff via `ospaman init <zsh|bash>`
 - Release binaries and a checksum-verifying installer (`scripts/install.sh`)
+- Signed and notarized macOS binaries and a stapled universal `.pkg` installer on the release page (built when the signing secrets are configured)
 
 ## Planned (not implemented yet)
 - `fish` shell (`config.fish` / `fish_user_paths`) audit & sync support
 - `nvm` and other version-manager recognizers in the static parser
-- `man` page generation & Homebrew formula tap
+- `man` page generation
+- Linux packages: `.deb` and `.rpm` (built with nfpm from the release binaries, amd64 and arm64) attached to each release, once the Linux preview has settled; an AUR package if Arch users ask. Flatpak and Snap are not planned: their sandboxes cannot edit the user's real shell startup files or run the user's real shell
+- Homebrew tap (`brew install ggthedev/tap/ospaman`): a formula in a `homebrew-tap` repository that the release workflow updates automatically with the per-architecture URLs and SHA-256 sums from `SHA256SUMS`; later, submission to homebrew-core. Brew downloads are not quarantined, so they also sidestep Gatekeeper
 - Export/import portable `ospaman` profiles across machines
 - Interactive `sudo` elevation helper for `/etc/paths.d/*`
 - Watch mode / drift check (`ospaman --check-sync`) for dotfiles CI

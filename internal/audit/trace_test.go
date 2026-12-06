@@ -43,6 +43,9 @@ func TestTraceYieldsOriginsForRCFile(t *testing.T) {
 			if _, err := exec.LookPath(c.shell); err != nil {
 				t.Skipf("%s not installed", c.shell)
 			}
+			if c.shell != "zsh" && os.Geteuid() == 0 {
+				t.Skip("bash 4.4+ ignores PS4 from the environment when run as root, so there are no trace markers")
+			}
 			home := shortHome(t)
 			rc := filepath.Join(home, c.rc)
 			writeTestFile(t, rc, "true\nexport PATH=\"/opt/traced:$PATH\"\n")
@@ -116,6 +119,24 @@ func TestParseXtraceAttributesOnlyNewDirectories(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("origin %d: got %+v want %+v", i, got[i], want[i])
 		}
+	}
+}
+
+// The directories a shell starts with (its built-in default, or what it inherited) belong to no
+// startup file, so the first traced PATH line must not take the blame for them. On Linux zsh the
+// first line to touch PATH is often the user's ~/.zshrc.
+func TestParseXtraceFromBaselineDoesNotBlameStartupFiles(t *testing.T) {
+	trace := "+PE|/home/u/.zshrc|2|export PATH=/opt/traced:/bin:/usr/bin:/usr/ucb:/usr/local/bin\n"
+	baseline := []string{"/bin", "/usr/bin", "/usr/ucb", "/usr/local/bin"}
+
+	origins := parseXtraceFrom(trace, platform.Environment{HomeDir: "/home/u"}, baseline)
+	if len(origins) != 1 || origins[0].ExpandedDir != "/opt/traced" || origins[0].Line != 2 {
+		t.Fatalf("want only /opt/traced at .zshrc:2, got %+v", origins)
+	}
+
+	// With no baseline the old behaviour stays: everything on the line is attributed to it.
+	if got := parseXtrace(trace, platform.Environment{HomeDir: "/home/u"}); len(got) != 5 {
+		t.Fatalf("without a baseline want 5 origins, got %d", len(got))
 	}
 }
 

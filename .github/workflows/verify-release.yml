@@ -1,0 +1,111 @@
+name: Verify release
+
+# Checks a PUBLISHED release the way a user receives it: downloads the assets from the release page,
+# simulates a browser download (quarantine flag), and asks Gatekeeper, codesign and the installer.
+# The Release workflow calls this after publishing; it can also be run by hand for any tag.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag, for example v0.2.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.2.0 (empty means the latest release)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest # Apple silicon
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG_INPUT: ${{ inputs.tag }}
+    steps:
+      - name: Download the published assets
+        run: |
+          set -euo pipefail
+          tag="${TAG_INPUT:-$(gh release view --repo "$REPO" --json tagName --jq .tagName)}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/rel"
+          gh release download "$tag" --repo "$REPO" --dir "$RUNNER_TEMP/rel"
+          ls -l "$RUNNER_TEMP/rel"
+
+      - name: Checksums match
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rel"
+          shasum -a 256 -c SHA256SUMS
+
+      - name: The installer is signed, notarized and accepted by Gatekeeper
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rel"
+          pkg="ospaman-v${VERSION}-macos-universal.pkg"
+          test -f "$pkg" || { echo "::error::$pkg is not in the release (were the signing secrets set?)"; exit 1; }
+          # What a browser adds to a download; Gatekeeper treats the file as coming from the internet.
+          xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;" "$pkg"
+          pkgutil --check-signature "$pkg" | tee sig.txt
+          grep -q "Developer ID Installer" sig.txt
+          xcrun stapler validate "$pkg"
+          spctl --assess --type install -vv "$pkg" 2>&1 | tee spctl.txt
+          grep -q "Notarized Developer ID" spctl.txt
+
+      - name: The binaries are signed with the hardened runtime
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rel"
+          for f in ospaman-v${VERSION}-darwin-*; do
+            chmod +x "$f"
+            codesign --verify --strict --verbose=2 "$f"
+            codesign -dvv "$f" 2> info.txt
+            cat info.txt
+            grep -q "Authority=Developer ID Application" info.txt
+            grep -q "runtime" info.txt
+            if grep -q "TeamIdentifier=not set" info.txt; then echo "::error::$f has no team identifier"; exit 1; fi
+          done
+
+      - name: Install the package and run it
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rel"
+          sudo installer -pkg "ospaman-v${VERSION}-macos-universal.pkg" -target /
+          /usr/local/bin/ospaman --version | tee v.txt
+          grep -F "v${VERSION}" v.txt
+          archs="$(lipo -archs /usr/local/bin/ospaman)"
+          echo "architectures: $archs"
+          case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "::error::not a universal binary"; exit 1 ;; esac
+          test -f /usr/local/share/doc/ospaman/LICENSE
+          # A real traced audit of this runner's own shell setup must work.
+          /usr/local/bin/ospaman --audit | head -12
+          # The Intel slice through Rosetta; informational, since a runner may not have Rosetta.
+          arch -x86_64 /usr/local/bin/ospaman --version || echo "::warning::could not run the Intel slice under Rosetta on this runner"
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG_INPUT: ${{ inputs.tag }}
+    steps:
+      - name: Download, verify and run the Linux binary
+        run: |
+          set -euo pipefail
+          tag="${TAG_INPUT:-$(gh release view --repo "$REPO" --json tagName --jq .tagName)}"
+          version="${tag#v}"
+          mkdir -p "$RUNNER_TEMP/rel" && cd "$RUNNER_TEMP/rel"
+          gh release download "$tag" --repo "$REPO" --dir .
+          grep "  ospaman-v${version}-linux-amd64$" SHA256SUMS | sha256sum -c -
+          chmod +x "ospaman-v${version}-linux-amd64"
+          "./ospaman-v${version}-linux-amd64" --version | tee v.txt
+          grep -F "v${version}" v.txt
+          "./ospaman-v${version}-linux-amd64" --audit --no-trace | head -8
