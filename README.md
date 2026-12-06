@@ -21,7 +21,9 @@ Shadowed Commands (1):
 
 ## 📦 Install
 
-Download a release binary (macOS and Linux, amd64 and arm64) and verify its SHA-256 checksum with the installer:
+**macOS:** download `ospaman-vX.Y.Z-macos-universal.pkg` from the [Releases](https://github.com/ggthedev/ospaman/releases) page and open it. It is signed and notarized by Apple and installs one universal binary (Apple silicon and Intel) to `/usr/local/bin`. To remove it: `sudo rm /usr/local/bin/ospaman` and `sudo pkgutil --forget io.github.ggthedev.ospaman`.
+
+**macOS and Linux, from a terminal:** download a release binary (amd64 and arm64) and verify its SHA-256 checksum with the installer:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ggthedev/ospaman/main/scripts/install.sh | bash
@@ -41,7 +43,7 @@ ospaman --restore list       # list backups; --restore <id> rolls one back
 eval "$(ospaman init zsh)"   # optional: update the current terminal when you quit
 ```
 
-Inside the TUI: `1`–`4` switch tabs, `j`/`k` move, `K`/`J` reorder, `a` add, `d` remove, `/` filter, `w` preview the diff and apply, `?` help. The full list is in [docs/cli-and-keys.md](docs/cli-and-keys.md).
+Inside the TUI: `1`–`4` switch tabs, `j`/`k` move, `K`/`J` reorder, `a` add, `d` remove, `/` filter, `w` preview the diff and apply, `?` help. The full list is in [CLI and Keys](docs/cli-and-keys.md).
 
 ## ✨ Key Features
 
@@ -63,11 +65,8 @@ Inside the TUI: `1`–`4` switch tabs, `j`/`k` move, `K`/`J` reorder, `a` add, `
 
 ## 📚 Documentation
 
-- [docs/cli-and-keys.md](docs/cli-and-keys.md): CLI flags and TUI keybindings
-- [docs/architecture.md](docs/architecture.md): how it works, what it writes, and its limits
-- [docs/design-notes.md](docs/design-notes.md): why it is built this way (`path_helper`, zsh word splitting, bash login files, trace limits)
-- [docs/VERSIONING.md](docs/VERSIONING.md): Semantic Versioning, release triggers, breaking vs non-breaking
-- [docs/ROADMAP.md](docs/ROADMAP.md): what is planned
+For how it works, what it writes and where its limits are, see [Architecture](docs/architecture.md). Every flag and TUI key is listed in [CLI and Keys](docs/cli-and-keys.md).
+The `docs/` folder also holds the design notes, versioning rules and roadmap.
 
 ## 🛠️ Development
 
