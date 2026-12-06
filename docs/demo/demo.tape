@@ -22,27 +22,30 @@ Enter
 Sleep 5s
 Show
 
+# Pacing: each screen stays long enough to read, and no longer. The frame rate (Set Framerate) only
+# changes smoothness, not speed; the speed comes from the Sleep and Type@ values below.
+
 # 1. Every PATH entry, with the file and line that adds it, and what is wrong with it.
-Sleep 3.5s
-Type@600ms "jjjj"
-Sleep 3s
+Sleep 2.5s
+Type@350ms "jjjj"
+Sleep 1.8s
 
 # 2. Remove the duplicate, then the directories that no longer exist.
 Type "D"
-Sleep 2.5s
+Sleep 1.4s
 Type "x"
-Sleep 3s
+Sleep 1.6s
 
 # 3. Preview exactly what will be written, then apply it with a backup.
 Type "w"
-Sleep 2.5s
-Type@350ms "jjjjjj"
-Sleep 2s
+Sleep 1.4s
+Type@150ms "jjjjjj"
+Sleep 1.2s
 Enter
-Sleep 3.5s
+Sleep 2s
 
 # 4. The backup that was just taken.
 Type "4"
-Sleep 3.5s
-Type "1"
 Sleep 2s
+Type "1"
+Sleep 1.2s
