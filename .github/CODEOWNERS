@@ -1,0 +1,23 @@
+# Code owners are asked to review every pull request that touches the paths they own.
+# The last matching pattern wins. This takes effect as a requirement only when the
+# ruleset for `main` has "Require review from Code Owners" turned on.
+#
+# Two accounts are listed on purpose: the author of a pull request cannot approve their own
+# change, so a code owner other than the author must be able to.
+
+# Everything, by default.
+*                           @ggthedev @golang4gg
+
+# Whatever changes what runs in CI, what is built, signed and shipped, or who may do it.
+/.github/                   @ggthedev @golang4gg
+/scripts/                   @ggthedev @golang4gg
+/Makefile                   @ggthedev @golang4gg
+/go.mod                     @ggthedev @golang4gg
+/go.sum                     @ggthedev @golang4gg
+
+# Legal and security text.
+/LICENSE                    @ggthedev @golang4gg
+/NOTICE                     @ggthedev @golang4gg
+/THIRD_PARTY_NOTICES.md     @ggthedev @golang4gg
+/docs/SECURITY.md           @ggthedev @golang4gg
+/docs/CODE_OF_CONDUCT.md    @ggthedev @golang4gg

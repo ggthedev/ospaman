@@ -1,0 +1,37 @@
+# Dependabot version updates. They are proposed as pull requests against `develop`
+# (see docs/CONTRIBUTING.md). Security updates are configured separately in the
+# repository settings and always target the default branch.
+version: 2
+updates:
+  # Keeps the SHA-pinned actions current. Dependabot rewrites the full commit SHA and the
+  # trailing "# vX.Y.Z" comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    # Wait a few days before proposing a brand-new release, so a compromised release has time
+    # to be noticed and pulled. Security updates ignore this delay.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Go modules. Few dependencies are compiled into the binary, and each update is reviewed.
+  - package-ecosystem: gomod
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      go-minor-and-patch:
+        update-types: ["minor", "patch"]

@@ -11,7 +11,7 @@ COMMIT      ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_DATE  ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS     := -s -w -X '$(VERSION_MOD).Version=$(VERSION)' -X '$(VERSION_MOD).Commit=$(COMMIT)' -X '$(VERSION_MOD).BuildDate=$(BUILD_DATE)'
 
-.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln notices pkg-dry pkg docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
+.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln notices pkg-dry pkg demo-image demo docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
 
 help: ## Show available make targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -62,6 +62,17 @@ pkg-dry: build-all ## Rehearse the macOS installer package unsigned (needs macOS
 
 pkg: build-all ## Build, notarize and verify the signed macOS installer (see scripts/build-pkg.sh for the environment)
 	@VERSION=$(VERSION) DIST=$(DIST_DIR) ./scripts/build-pkg.sh all
+
+demo-image: ## Build the throwaway Linux image used to record the README demo (needs Docker)
+	@arch="$$(docker version -f '{{.Server.Arch}}')"; ctx="$$(mktemp -d)"; \
+	GOOS=linux GOARCH="$$arch" CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o "$$ctx/ospaman" $(PKG) && \
+	cp docs/demo/Dockerfile docs/demo/run.sh "$$ctx/" && \
+	docker build -q -t ospaman-demo "$$ctx" >/dev/null && echo "built image ospaman-demo ($$arch)"; \
+	rc=$$?; rm -rf "$$ctx"; exit $$rc
+
+demo: demo-image ## Render docs/demo/demo.gif from docs/demo/demo.tape (needs Docker and vhs)
+	@command -v vhs >/dev/null || { echo "demo: vhs is not installed (brew install vhs)" >&2; exit 1; }
+	@vhs docs/demo/demo.tape
 
 notices: ## Regenerate THIRD_PARTY_NOTICES.md from the modules compiled into the binary
 	@./scripts/gen-notices.sh

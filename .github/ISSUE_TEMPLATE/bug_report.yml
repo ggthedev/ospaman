@@ -1,0 +1,74 @@
+name: Bug report
+description: Something is wrong, confusing or unsafe
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. ospaman edits your shell startup files, so a good report matters.
+        **Please remove personal information** (user name, home folder, private directory names) from anything you paste.
+  - type: checkboxes
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the existing issues and did not find this one.
+          required: true
+        - label: I removed personal information from what I pasted below.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: ospaman version
+      description: Output of `ospaman --version`.
+      placeholder: ospaman v0.1.1
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - macOS .pkg installer
+        - install.sh
+        - Release binary
+        - Built from source / go install
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and architecture
+      description: For example macOS 14 on Apple silicon, Ubuntu 24.04 on amd64, Fedora 41 on arm64.
+    validations:
+      required: true
+  - type: checkboxes
+    id: shells
+    attributes:
+      label: Shell(s) involved
+      description: ospaman supports zsh and bash.
+      options:
+        - label: zsh
+        - label: bash
+        - label: Something else
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected to see. Screenshots of the TUI are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: audit
+    attributes:
+      label: Audit output (optional but very helpful)
+      description: |
+        The static report, with your home folder replaced by `~`:
+        `ospaman --audit --no-trace 2>&1 | sed "s#$HOME#~#g"`
+        Please also say whether the problem happens without `--no-trace` (the trace runs your real startup files).
+      render: shell
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Related startup files (redacted), plugin managers, version managers, or a diff you were asked to approve.

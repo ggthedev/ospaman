@@ -2,6 +2,10 @@
 
 **ospaman** (*OS PATH manager*) is an interactive terminal UI for macOS and Linux that shows you **where every directory in your `$PATH` comes from**, and lets you **audit, edit, reorder and synchronize** it across your shell startup files (`zsh`, `bash`, `/etc/paths`, `/etc/paths.d/*`, `/etc/environment`, `~/.profile`, …).
 
+![ospaman: find the line that adds each PATH entry, remove a duplicate and dead directories, preview the diff, apply with a backup](docs/demo/demo.gif)
+
+*A recording on a throwaway test machine: every entry with its file and line, a duplicate and missing directories removed, the exact diff previewed, and the change applied with a backup.*
+
 ## 🤔 Why?
 
 Your `$PATH` is assembled by a dozen files and tools: macOS `path_helper`, Homebrew, `mise`, `cargo`, a long-forgotten line in `~/.zshenv`. When the wrong `python` wins or a directory won't go away, finding out *which line* put it there is the hard part. ospaman answers that, and then lets you fix it safely, with a diff, a backup and an undo.
@@ -68,7 +72,7 @@ Inside the TUI: `1`–`4` switch tabs, `j`/`k` move, `K`/`J` reorder, `a` add, `
 ## 📚 Documentation
 
 For how it works, what it writes and where its limits are, see [Architecture](docs/architecture.md). Every flag and TUI key is listed in [CLI and Keys](docs/cli-and-keys.md).
-The `docs/` folder also holds the design notes, versioning rules and roadmap.
+The `docs/` folder also holds the design notes, versioning rules and roadmap. To report a bug or contribute, see [Contributing](docs/CONTRIBUTING.md).
 
 ## 🛠️ Development
 
