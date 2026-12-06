@@ -81,7 +81,11 @@ func RunShellTrace(ctx context.Context, env platform.Environment, shell string) 
 	cmd := exec.CommandContext(tctx, bin, "-l", "-i", "-x", "-c", `printf '\n__PE_PATH__=%s\n' "$PATH"`)
 	cmd.ExtraFiles = []*os.File{traceFile} // fd 3
 	cmd.Env = childEnv
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// A new session: the shell is interactive (-i), and one left in a background process group of
+	// ospaman's terminal is stopped by the system when it tries to take control of that terminal, so
+	// the trace would always run into its timeout. The session leader is also the process group leader,
+	// so killing -pid still ends the shell and everything it started.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 500 * time.Millisecond
 
