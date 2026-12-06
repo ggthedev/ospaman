@@ -1,0 +1,187 @@
+package audit
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/ggthedev/ospaman/internal/platform"
+)
+
+// traceTimeout bounds how long the traced shell may run, including any
+// processes it started.
+const traceTimeout = 2 * time.Second
+
+// TraceResult holds the output of a login+interactive shell trace.
+type TraceResult struct {
+	ShellPath []string
+	Origins   []Origin
+	Status    TraceStatus
+	// Traced reports whether any xtrace output was captured. When false the
+	// shell ran but gave no file/line information, so origins come only from
+	// static parsing.
+	Traced bool
+}
+
+// RunShellTrace starts a login+interactive shell with xtrace enabled and reads
+// back the resulting $PATH and the file and line that introduced each directory.
+//
+// The trace is NOT sandboxed: the shell runs your real startup files, with only
+// the environment variables reduced. Anything those files do (start agents, call
+// the network, write files) happens during the trace. The shell runs in its own
+// process group and is killed, with everything it started, after traceTimeout.
+func RunShellTrace(ctx context.Context, env platform.Environment, shell string) TraceResult {
+	bin, err := exec.LookPath(shell)
+	if err != nil {
+		return TraceResult{Status: TraceFailed}
+	}
+
+	traceFile, err := os.CreateTemp("", "ospaman-trace-*")
+	if err != nil {
+		return TraceResult{Status: TraceFailed}
+	}
+	tracePath := traceFile.Name()
+	defer os.Remove(tracePath)
+
+	tctx, cancel := context.WithTimeout(ctx, traceTimeout)
+	defer cancel()
+
+	// zsh and bash >= 4.1 honour *_XTRACEFD; bash 3.2 and others write xtrace to
+	// stderr. Both are read back, so every shell yields origins.
+	xtraceEnv := "BASH_XTRACEFD=3"
+	ps4 := "+PE|${BASH_SOURCE[0]}|${LINENO}|"
+	if filepath.Base(shell) == "zsh" {
+		xtraceEnv = "ZSH_XTRACEFD=3"
+		ps4 = "+PE|%x|%I|"
+	}
+
+	cmd := exec.CommandContext(tctx, bin, "-l", "-i", "-x", "-c", `printf '\n__PE_PATH__=%s\n' "$PATH"`)
+	cmd.ExtraFiles = []*os.File{traceFile} // fd 3
+	cmd.Env = []string{
+		"HOME=" + env.HomeDir,
+		"USER=" + os.Getenv("USER"),
+		"SHELL=" + bin,
+		"TERM=dumb",
+		"NO_COLOR=1",
+		"POWERLEVEL9K_INSTANT_PROMPT=off",
+		"ZSH_DISABLE_COMPFIX=true",
+		"PS4=" + ps4,
+		xtraceEnv,
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = 500 * time.Millisecond
+
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	runErr := cmd.Run()
+	_ = traceFile.Close()
+
+	if errors.Is(tctx.Err(), context.DeadlineExceeded) {
+		return TraceResult{Status: TraceTimedOut}
+	}
+
+	shellPath := parseMarkedPath(stdout.String())
+	if len(shellPath) == 0 && runErr != nil {
+		return TraceResult{Status: TraceFailed}
+	}
+
+	fdTrace, _ := os.ReadFile(tracePath)
+	all := string(fdTrace) + "\n" + stderr.String()
+	return TraceResult{
+		ShellPath: shellPath,
+		Origins:   parseXtrace(all, env),
+		Status:    TraceOK,
+		Traced:    strings.Contains(all, "+PE|"),
+	}
+}
+
+func parseMarkedPath(out string) []string {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "__PE_PATH__=") {
+			raw := strings.TrimPrefix(line, "__PE_PATH__=")
+			return splitNonEmptyPath(raw)
+		}
+	}
+	return nil
+}
+
+func splitNonEmptyPath(raw string) []string {
+	parts := strings.Split(raw, ":")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// parseXtrace turns xtrace lines into origins. A traced PATH assignment shows
+// the whole expanded value, so only directories that were not already present
+// after the previous assignment are attributed to it.
+func parseXtrace(traceData string, env platform.Environment) []Origin {
+	var origins []Origin
+	known := make(map[string]bool)
+	scanner := bufio.NewScanner(strings.NewReader(traceData))
+	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for scanner.Scan() {
+		line := scanner.Text()
+		// Nested levels repeat the leading + ("++PE|"), so match anywhere.
+		idx := strings.Index(line, "+PE|")
+		if idx < 0 {
+			continue
+		}
+		parts := strings.SplitN(line[idx:], "|", 4)
+		if len(parts) < 4 {
+			continue
+		}
+		file := parts[1]
+		lineNo, err := strconv.Atoi(parts[2])
+		if err != nil || file == "" || file == "zsh" || file == "bash" {
+			continue
+		}
+		stmt := strings.TrimSpace(parts[3])
+		m := reExportPath.FindStringSubmatch(stmt)
+		if len(m) != 2 {
+			continue
+		}
+		segs := splitPathExpr(unquote(m[1]))
+		now := make(map[string]bool, len(segs))
+		for _, seg := range segs {
+			if isPathVarRef(seg) || strings.Contains(seg, "$") {
+				continue
+			}
+			now[seg] = true
+			if known[seg] {
+				continue
+			}
+			origins = append(origins, Origin{
+				File:         file,
+				Line:         lineNo,
+				EndLine:      lineNo,
+				Kind:         OriginShellTrace,
+				Op:           inferOp(segs),
+				RawStatement: stmt,
+				RawSegment:   platform.ToPortableHome(seg, env.HomeDir),
+				ExpandedDir:  seg,
+				Editable:     false,
+				RootOnly:     strings.HasPrefix(file, "/etc/") || strings.HasPrefix(file, "/usr/"),
+				SegmentCount: countNonVarSegs(segs),
+				Note:         "traced",
+			})
+		}
+		known = now
+	}
+	return origins
+}

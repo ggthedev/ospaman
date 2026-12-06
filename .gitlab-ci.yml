@@ -1,0 +1,77 @@
+stages:
+  - verify
+  - build
+  - smoke
+  - release
+
+variables:
+  GO_VERSION: "1.26"
+
+verify:
+  stage: verify
+  image: golang:${GO_VERSION}
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
+  script:
+    - |
+      if [ -f go.mod ]; then
+        make check
+      else
+        echo "Scaffold stage (no go.mod yet)"
+      fi
+
+build_artifacts:
+  stage: build
+  image: golang:${GO_VERSION}
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
+  script:
+    - |
+      if [ -f go.mod ]; then
+        make build-all
+      fi
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+
+smoke_test:
+  stage: smoke
+  image: debian:bookworm-slim
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
+  needs:
+    - job: build_artifacts
+      artifacts: true
+  script:
+    - |
+      if [ -d dist ]; then
+        chmod +x scripts/smoke-test.sh dist/ospaman-*
+        (cd dist && sha256sum -c SHA256SUMS)
+        ./scripts/smoke-test.sh dist/ospaman-*-linux-amd64
+      fi
+
+release_on_main:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_MESSAGE =~ /^Merge branch .develop./'
+  needs:
+    - job: build_artifacts
+      artifacts: true
+    - job: smoke_test
+  script:
+    - apk add --no-cache bash git
+    - chmod +x scripts/semver.sh scripts/gen-pr.sh
+    - eval "$(./scripts/semver.sh --output-env)"
+    - |
+      if [ "$SHOULD_RELEASE" != "true" ]; then
+        echo "Skipping release: docs/ci/chore-only changes."
+        exit 0
+      fi
+      ./scripts/gen-pr.sh main > release-notes.md
+      release-cli create \
+        --name "v${NEXT_VERSION}" \
+        --tag-name "v${NEXT_VERSION}" \
+        --description "$(cat release-notes.md)"

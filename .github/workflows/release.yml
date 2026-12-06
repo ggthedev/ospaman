@@ -1,0 +1,113 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# Least privilege: only the publish job below may write to the repository.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    if: github.event.forced == false
+    outputs:
+      should_release: ${{ steps.semver.outputs.SHOULD_RELEASE }}
+      next_version: ${{ steps.semver.outputs.NEXT_VERSION }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Check if merge came from develop
+        id: check_source
+        env:
+          # Passed through the environment, never expanded into the script text.
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if printf '%s\n' "$MSG" | head -n 1 | grep -qE "^Merge (pull request #[0-9]+ from [^ ]+/develop|branch 'develop')"; then
+            echo "from_develop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "from_develop=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compute SemVer bump
+        id: semver
+        if: steps.check_source.outputs.from_develop == 'true'
+        run: |
+          chmod +x scripts/semver.sh scripts/gen-pr.sh
+          ./scripts/semver.sh --output-env >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        if: steps.semver.outputs.SHOULD_RELEASE == 'true'
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build multi-arch release binaries
+        if: steps.semver.outputs.SHOULD_RELEASE == 'true'
+        env:
+          VERSION: ${{ steps.semver.outputs.NEXT_VERSION }}
+        run: |
+          make test build-all
+          ./scripts/gen-pr.sh main > release-notes.md
+
+      - name: Upload release artifacts
+        if: steps.semver.outputs.SHOULD_RELEASE == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-dist
+          path: |
+            dist/
+            release-notes.md
+
+  smoke-test:
+    needs: build
+    if: needs.build.outputs.should_release == 'true'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-amd64
+          - os: macos-latest
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-dist
+
+      - name: Verify checksum and run smoke tests
+        env:
+          NEXT_VERSION: ${{ needs.build.outputs.next_version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          chmod +x scripts/smoke-test.sh dist/ospaman-*
+          cd dist && (shasum -a 256 -c SHA256SUMS || sha256sum -c SHA256SUMS) && cd ..
+          ./scripts/smoke-test.sh "dist/ospaman-v${NEXT_VERSION}-${TARGET}"
+
+  publish:
+    needs: [build, smoke-test]
+    if: needs.build.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: v${{ needs.build.outputs.next_version }}
+          name: v${{ needs.build.outputs.next_version }}
+          body_path: release-notes.md
+          files: |
+            dist/ospaman-*
+            dist/SHA256SUMS
