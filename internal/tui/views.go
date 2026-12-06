@@ -76,14 +76,15 @@ func (m Model) viewPathTab() string {
 	}
 
 	var left strings.Builder
-	left.WriteString(fmt.Sprintf("%-3s %-8s %-38s %-24s\n", "#", "STATUS", "DIRECTORY", "ORIGIN"))
+	// Two leading spaces, like every row below (which has the cursor marker there).
+	left.WriteString(fmt.Sprintf("  %-3s %-8s %-38s %-24s\n", "#", "STATUS", "DIRECTORY", "ORIGIN"))
 	left.WriteString(strings.Repeat("─", 78) + "\n")
 
 	for _, i := range window(m.visiblePath(), m.pathCursor, maxRows) {
 		e := m.entries[i]
 		badge := renderStatusBadge(e.Status)
 		origin := originSummary(e)
-		row := fmt.Sprintf("%2d  %-8s %-38s %-24s", i+1, badge, truncate(e.RawDir, 38), truncate(origin, 24))
+		row := fmt.Sprintf("%2d  %s %-38s %-24s", i+1, padVisible(badge, 8), truncate(e.RawDir, 38), truncate(origin, 24))
 		if i == m.pathCursor {
 			row = styleSelectedRow.Render("▶ " + row)
 		} else {
@@ -371,6 +372,15 @@ func originSummary(e audit.PathEntry) string {
 		tag += " [ROOT]"
 	}
 	return tag
+}
+
+// padVisible pads s with spaces to width w, counting only what is visible. fmt's %-8s would count the
+// invisible color escape codes of a styled string and leave the columns after it misaligned.
+func padVisible(s string, w int) string {
+	if n := lipgloss.Width(s); n < w {
+		return s + strings.Repeat(" ", w-n)
+	}
+	return s
 }
 
 func truncate(s string, maxLen int) string {

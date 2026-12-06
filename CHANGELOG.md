@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The PATH table's DIRECTORY and ORIGIN columns lined up only in a terminal without colors; the colored status badge threw the padding off. They now align everywhere.
 - The shell trace no longer times out when ospaman runs in a real terminal. The traced shell was left in a background process group of the terminal and was stopped by the system, so every audit lost its trace and took several seconds longer. It now runs in its own session.
 
 ### Changed
