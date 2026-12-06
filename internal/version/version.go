@@ -2,10 +2,7 @@
 // injected via Go -ldflags during build.
 package version
 
-import (
-	"fmt"
-	"runtime"
-)
+import "fmt"
 
 // Build metadata populated via -ldflags. Defaults apply to un-injected `go run` builds.
 var (
@@ -14,8 +11,7 @@ var (
 	BuildDate = "unknown"
 )
 
-// Info returns a human-readable single-line version banner.
+// Info returns the one-line banner printed by --version: the name and the version only.
 func Info() string {
-	return fmt.Sprintf("ospaman v%s (commit %s, built %s, %s/%s)",
-		Version, Commit, BuildDate, runtime.GOOS, runtime.GOARCH)
+	return fmt.Sprintf("ospaman v%s", Version)
 }

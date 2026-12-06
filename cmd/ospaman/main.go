@@ -42,7 +42,7 @@ Usage:
   ospaman --audit [--json]        Print $PATH origin & collision audit
   ospaman init <zsh|bash>         Emit shell wrapper for live current-shell apply
   ospaman --restore <id|list>     List or restore timestamped config backups
-  ospaman --version               Show version and build metadata
+  ospaman --version               Show the version
 
 Flags:
 `)

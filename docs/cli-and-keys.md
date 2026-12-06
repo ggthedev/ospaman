@@ -10,7 +10,7 @@ ospaman init zsh            # Emit zsh wrapper for live session apply
 ospaman init bash           # Emit bash wrapper for live session apply
 ospaman --restore list      # List timestamped backups
 ospaman --restore <id>      # Restore a backup (prints the ID of the snapshot it took first)
-ospaman --version           # Print SemVer & build metadata
+ospaman --version           # Print the version
 ```
 
 The `init` wrapper sets `OSPAMAN_APPLY_FILE`; after an apply the TUI writes a single quoted `export PATH=...` line there and the wrapper sources it, so the current terminal updates when you quit. Without the wrapper the TUI prints the same quoted `export` command for you to run.
