@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. ospaman edits people's shell startup files, so correctness and safety matter more than speed. Bug reports, small fixes and test results from other systems are all useful.
+Thanks for helping. ospaman edits people's shell startup files, so correctness and safety matter more than speed. Bug reports, small fixes and test results from other systems are all useful. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Ways to help
 
