@@ -268,3 +268,13 @@ jobs:
             dist/LICENSE
             dist/NOTICE
             dist/THIRD_PARTY_NOTICES.md
+
+  # Downloads what was just published and checks it the way a user receives it.
+  verify-published:
+    needs: [build, publish]
+    if: needs.build.outputs.should_release == 'true'
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      tag: v${{ needs.build.outputs.next_version }}
+    permissions:
+      contents: read
