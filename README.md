@@ -84,7 +84,7 @@ make test        # tests with the race detector
 make check       # full gate: gofmt check, vet, tests, docs, smoke
 make vuln        # govulncheck
 make build-all   # cross-compile macOS & Linux binaries into ./dist/
-make pr-draft    # PR/MR body from Conventional Commits
+make pr-draft    # PR/MR body from your branch's Conventional Commits (BASE=main to override)
 make hooks       # install the Conventional Commits commit-msg hook
 ```
 

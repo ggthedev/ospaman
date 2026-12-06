@@ -1,0 +1,58 @@
+name: Preflight (temporary, delete this branch afterwards)
+
+# Proves, without making a release, that this repository's Actions policy accepts everything the
+# release workflow uses, with the Node 24 versions from the Dependabot update:
+#   - the allow-list entry for softprops/action-gh-release and the SHA-pinning requirement,
+#   - the local reusable workflow call (verify-release.yml), which also checks the real v0.1.1 release,
+#   - an artifact upload and download round trip with the new action versions.
+# It only runs for pushes to this branch and creates nothing.
+on:
+  push:
+    branches: [ci/policy-preflight]
+
+permissions:
+  contents: read
+
+jobs:
+  reusable-workflow:
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      tag: v0.1.1
+    permissions:
+      contents: read
+
+  actions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Make a file to carry through an artifact
+        run: |
+          mkdir -p out
+          printf 'preflight %s\n' "$GITHUB_SHA" > out/a.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preflight
+          path: out/
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: preflight
+          path: back/
+
+      - name: The artifact survived the round trip
+        run: cmp out/a.txt back/a.txt && echo "round trip ok"
+
+      # Never runs (no release is made), but GitHub still checks the pin against the policy when the
+      # job is set up, which is exactly what failed for the real release.
+      - name: The release action is allowed by the policy
+        if: false
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: preflight-never-created
