@@ -53,8 +53,11 @@ if [ -n "$OTHER" ]; then
   printf "### Docs, Tests & Maintenance\n%b\n" "$OTHER"
 fi
 
-cat <<'EOF'
+# The checklist is for a PR description. A published release body is not a to-do list.
+if [ -z "${RELEASE_NOTES:-}" ]; then
+  cat <<'EOF'
 ## Verification
 - [ ] `make check` (`fmt`, `lint`, `test`, `docs`) passes
 - [ ] `make build-all` cross-compiles cleanly
 EOF
+fi

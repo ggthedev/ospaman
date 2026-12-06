@@ -51,7 +51,7 @@ jobs:
           VERSION: ${{ steps.semver.outputs.NEXT_VERSION }}
         run: |
           make test build-all
-          ./scripts/gen-pr.sh main > release-notes.md
+          RELEASE_NOTES=1 ./scripts/gen-pr.sh main > release-notes.md
 
       - name: Upload release artifacts
         if: steps.semver.outputs.SHOULD_RELEASE == 'true'
