@@ -109,13 +109,13 @@ jobs:
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security set-keychain-settings -lut 21600 "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          import_p12() { # $1 = base64 .p12, $2 = its password, $3 = file name
-            printf '%s' "$1" | base64 --decode > "$RUNNER_TEMP/$3"
-            security import "$RUNNER_TEMP/$3" -P "$2" -A -t cert -f pkcs12 -k "$KEYCHAIN"
-          }
-          import_p12 "$APP_P12" "$APP_PASSWORD" app.p12
+          export KEYCHAIN
+          # scripts/import-p12.sh names the secret that is wrong if an import fails.
+          P12_B64="$APP_P12" P12_PASSWORD="$APP_PASSWORD" \
+            bash scripts/import-p12.sh MACOS_CERT_P12 MACOS_CERT_PASSWORD
           if [ -n "$INSTALLER_P12" ]; then
-            import_p12 "$INSTALLER_P12" "$INSTALLER_PASSWORD" installer.p12
+            P12_B64="$INSTALLER_P12" P12_PASSWORD="$INSTALLER_PASSWORD" \
+              bash scripts/import-p12.sh MACOS_INSTALLER_CERT_P12 MACOS_INSTALLER_CERT_PASSWORD
           fi
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
@@ -188,10 +188,11 @@ jobs:
       - name: Check the signed binaries
         if: env.HAVE_SIGNING == 'true'
         run: |
+          # spctl --type execute is not used here: it judges apps and always rejects a command-line tool
+          # ("the code is valid but does not seem to be an app"), notarized or not. The package is checked
+          # with spctl in build-pkg.sh, and the Verify release workflow runs the published binary.
           for f in dist/ospaman-v*-darwin-*; do
             codesign --verify --strict "$f"
-            # Informational: a bare binary cannot be stapled, so this relies on Apple's online ticket.
-            spctl --assess --type execute -vv "$f" || echo "::warning::spctl does not accept $(basename "$f") yet (the notarization ticket can take a moment to propagate)."
           done
 
       - name: Regenerate checksums after signing
