@@ -33,6 +33,8 @@ VERSION=0.1.0 INSTALL_DIR="$HOME/.local/bin" bash scripts/install.sh
 
 Or build from source with Go (the version in `go.mod`): `make build`, then `make install`.
 
+> **Linux is a preview.** It is tested on Debian/Ubuntu-family systems with bash and zsh (amd64, and arm64 under emulation). Other distributions should work but are best-effort. Edits always show a diff first and keep a backup, but please [report problems](https://github.com/ggthedev/ospaman/issues).
+
 ## 🚀 Usage
 
 ```sh
