@@ -11,7 +11,7 @@ COMMIT      ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_DATE  ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS     := -s -w -X '$(VERSION_MOD).Version=$(VERSION)' -X '$(VERSION_MOD).Commit=$(COMMIT)' -X '$(VERSION_MOD).BuildDate=$(BUILD_DATE)'
 
-.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln notices pkg-dry pkg demo-image demo docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
+.PHONY: help version build build-all run audit test coverage lint fmt fmt-check vuln notices pkg-dry pkg demo-image demo test-scripts docs doc-gen smoke smoke-docker check pr-draft release-dry hooks install clean
 
 help: ## Show available make targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -97,20 +97,23 @@ doc-gen: build ## Generate CLI & package API reference into docs/generated/
 	done
 	@echo "Generated docs/generated/cli.md and docs/generated/packages.md"
 
+test-scripts: ## Test the release helper scripts (the certificate import test needs macOS)
+	@./scripts/test-import-p12.sh
+
 smoke: build ## Run CLI smoke tests against built binary (override with BIN=...)
 	@./scripts/smoke-test.sh "$${BIN:-$(BIN_DIR)/$(BINARY)}"
 
 smoke-docker: build-all ## Run Linux smoke & curl-install tests inside Docker container
 	@./scripts/smoke-docker.sh $(DIST_DIR)
 
-check: fmt-check lint test docs smoke ## Run full CI verification gate (fmt-check, lint, test, docs, smoke)
+check: fmt-check lint test test-scripts docs smoke ## Run full CI verification gate (fmt-check, lint, test, test-scripts, docs, smoke)
 
-pr-draft: ## Generate PR/MR body from commits since main
-	@./scripts/gen-pr.sh
+pr-draft: ## PR/MR body from the branch's commits (into develop; on develop, into main). Override: BASE=<branch>
+	@./scripts/gen-pr.sh $(BASE)
 
 release-dry: ## Preview next SemVer bump and release notes from commits
 	@./scripts/semver.sh --dry-run
-	@./scripts/gen-pr.sh
+	@./scripts/gen-pr.sh main
 
 hooks: ## Install local git commit-msg hook for Conventional Commits
 	@./scripts/install-hooks.sh
